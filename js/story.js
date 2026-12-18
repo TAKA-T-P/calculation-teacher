@@ -43,6 +43,10 @@
     }
   }
 
+  // エンディング：「― THE END ―」が現れきるまでの時間（css の .story-ending__end の transition と同じ）と、そのあとボタンを出すまでの時間
+  const THE_END_FADE_MS = 1400;
+  const CLOSE_BUTTON_WAIT_MS = 3000;
+
   const MONTH_LABEL = (m) => `${m}月`;
 
   // ============================================================ 画面（ブラウザ）
@@ -63,7 +67,7 @@
       return e;
     };
 
-    const state = { reader: null, no: null, scene: -1, bgLayer: 0, ended: false, loadError: null, bgCache: {}, autoScrollUntil: 0, scrollTimer: null };
+    const state = { reader: null, no: null, scene: -1, bgLayer: 0, ended: false, loadError: null, bgCache: {}, autoScrollUntil: 0, scrollTimer: null, endingTimer: null };
 
     const names = () => store.displayNames();
     const fill = (t) => SD.fillText(t, names());
@@ -251,6 +255,7 @@
       $('#story-read-no').textContent = `第${no}話・${MONTH_LABEL(meta.month)}`;
       $('#story-read-heading').textContent = ep.title;
       $('#story-log').replaceChildren();
+      clearTimeout(state.endingTimer);
       $('#story-ending').hidden = true;
       $('#story-ending').classList.remove('is-playing');
       $('#story-stage').classList.remove('is-bright');
@@ -418,7 +423,8 @@
         return p;
       }));
       const theEnd = el('p', 'story-ending__end', idx.ending.theEnd);
-      theEnd.style.setProperty('--delay', `${0.8 + idx.ending.messages.length * 1.6 + 0.4}s`);
+      const endDelay = 0.8 + idx.ending.messages.length * 1.6 + 0.4;
+      theEnd.style.setProperty('--delay', `${endDelay}s`);
       box.append(theEnd);
       end.hidden = false;
       $('#story-stage').classList.add('is-bright');
@@ -426,8 +432,15 @@
       // 次のフレームで演出を始める（フェードインのため）
       const start = () => end.classList.add('is-playing');
       if (typeof requestAnimationFrame === 'function' && !reducedMotion()) requestAnimationFrame(() => requestAnimationFrame(start)); else start();
+      // 「ストーリー一覧へ」は、「― THE END ―」が表示されてから3秒後に出す（場所は先に空けておき、文字を動かさない）
       const btn = $('#story-ending-close');
-      if (btn) btn.focus({ preventScroll: true });
+      btn.classList.add('is-waiting');
+      const shownMs = reducedMotion() ? 0 : endDelay * 1000 + THE_END_FADE_MS;
+      clearTimeout(state.endingTimer);
+      state.endingTimer = setTimeout(() => {
+        btn.classList.remove('is-waiting');
+        btn.focus({ preventScroll: true });
+      }, shownMs + CLOSE_BUTTON_WAIT_MS);
     }
 
     function backToList() {
@@ -585,6 +598,7 @@
     function onScreen(name) {
       if (name !== 'story-read') {
         if (state.reader) state.reader = null;
+        clearTimeout(state.endingTimer);
         try { bgm.stop(); } catch (e) { /* 無視 */ }
       }
       if (name === 'title' || name === 'records') renderTitleBadge();

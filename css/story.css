@@ -403,6 +403,9 @@
 @media (prefers-color-scheme: dark) { .story-ending__msg, .story-ending__end { color: #ffd7bd; text-shadow: none; } }
 .story-ending__end { font-size: clamp(1.2rem, 5vw, 1.8rem); letter-spacing: .12em; color: var(--story-accent-strong); }
 .story-ending.is-playing .story-ending__msg, .story-ending.is-playing .story-ending__end { opacity: 1; transform: none; }
+/* 「ストーリー一覧へ」：「― THE END ―」の3秒後に出すまでは、見えず・押せない */
+.story-ending__close { transition: opacity .6s ease; }
+.story-ending__close.is-waiting { opacity: 0; visibility: hidden; transition: none; }
 
 /* ============================================================ ダイアログ（名前・ログ） */
 .story-names { display: grid; gap: 14px; margin: 12px 0 16px; }

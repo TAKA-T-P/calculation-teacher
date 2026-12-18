@@ -148,7 +148,7 @@
     await click(`[data-action="story-open"][data-no="${no}"]`);
     const n = Number(params.get('lines') || 8);
     for (let i = 1; i < n; i++) await click('#story-next');
-    if (kind === 'end') { await click('#story-skip'); await sleep(7000); }
+    if (kind === 'end') { await click('#story-skip'); await sleep(Number(params.get('wait') || 10000)); }
     await sleep(900);
   }
 
@@ -2112,6 +2112,11 @@
     await click(`[data-action="story-open"][data-no="${no}"]`);
     await waitFor(() => visible('story-read') && $$('#story-log > *').length > 0, `第${no}話を開く`);
   }
+  /** 第12話のエンディングを閉じる（「ストーリー一覧へ」が出るまで待つ） */
+  async function closeStoryEnding() {
+    await waitFor(() => w.getComputedStyle($('#story-ending-close')).visibility === 'visible', '「ストーリー一覧へ」が出る', 12000);
+    await click('#story-ending-close');
+  }
   const logItems = () => $$('#story-log .story-msg, #story-log .story-narration');
   const storyCard = (no) => $(`.story-card[data-no="${no}"]`);
 
@@ -2355,7 +2360,7 @@
     check(story().isRead(12), '最終話が既読にならない');
     await sleep(300);
     check($('#story-stage').classList.contains('is-bright'), '背景が明るくならない');
-    await click('#story-ending-close');
+    await closeStoryEnding();
     check(visible('story-list') && bgmNow().debug.desired === null, 'エンディングから一覧へ');
     // 「次へ」で読み進めたとき：最後の文を表示したところで止まり、もう一度「次へ」を押すとエンディングになる
     const readToLast = async () => {
@@ -2370,11 +2375,21 @@
     await readToLast();
     await click('#story-next');
     check(!$('#story-ending').hidden && $('#story-next').hidden, '「次へ」でエンディングに切り替わらない');
-    await click('#story-ending-close');
+    // 「ストーリー一覧へ」は「― THE END ―」が現れきってから3秒後に出る
+    // （仮想時間ではフェードの進み具合を測れないので、エンディングが始まってからの時間で確かめる）
+    const css = (sel) => w.getComputedStyle($(sel));
+    check(css('#story-ending-close').visibility === 'hidden', 'ボタンが最初から出ている');
+    const startAt = Date.now();
+    const endStyle = css('.story-ending__end');
+    const endShown = (parseFloat(endStyle.transitionDelay) + parseFloat(endStyle.transitionDuration)) * 1000;
+    await waitFor(() => css('#story-ending-close').visibility === 'visible', 'ボタンの表示', 12000);
+    const waited = Date.now() - startAt - endShown;
+    check(endShown > 5000 && waited > 2600 && waited < 3500, `THE END（${endShown}ms）からボタンまで ${waited}ms`);
+    await closeStoryEnding();
     await readToLast();
     await click('#story-skip');
     check(!$('#story-ending').hidden, '最後の文で止まっているときにスキップできない');
-    await click('#story-ending-close');
+    await closeStoryEnding();
   });
 
   await test('[ストーリー 26] 名前：先生は「○○先生」（重ねない）、生徒の名前は本文にも反映。HTML の文字はそのまま表示。長い名前でも崩れず、再読み込み後も残り、進行度は変わらない', async () => {
