@@ -344,11 +344,13 @@
     function advance() {
       if (!state.reader || state.ended) return;
       const item = state.reader.next();
-      if (!item) return;
+      if (!item) { finish(); return; } // 最終話：最後の文を読んだあとの「次へ」でエンディングへ
       if (item.sceneChanged) enterScene(item, true);
       $('#story-log').append(lineNode(item.line, true));
       scrollToBottom(true);
-      if (item.last) finish();
+      if (!item.last) return;
+      // 最終話は、最後の文を表示したところで止める（読み終えたので既読にはしておく）。ほかの話はすぐ「おわり」を出す
+      if (state.reader.episode.ending) { store.markRead(state.no); renderTitleBadge(); } else finish();
     }
 
     function skip() {
@@ -370,7 +372,7 @@
       }
       $('#story-log').append(frag);
       scrollToBottom(false);
-      if (items.length) finish();
+      finish();
     }
 
     /** 最後のセリフまで来た：既読にして、おわりの表示（最終話はエンディング） */

@@ -2357,6 +2357,24 @@
     check($('#story-stage').classList.contains('is-bright'), '背景が明るくならない');
     await click('#story-ending-close');
     check(visible('story-list') && bgmNow().debug.desired === null, 'エンディングから一覧へ');
+    // 「次へ」で読み進めたとき：最後の文を表示したところで止まり、もう一度「次へ」を押すとエンディングになる
+    const readToLast = async () => {
+      await openEpisode(12);
+      const st = () => w.__calcTeacher.story.state;
+      while (st().shown < st().total) await click('#story-next');
+      await sleep(1200);
+      const lines = logItems();
+      check(lines[lines.length - 1].textContent === '満開の桜の下で、3人は笑っていた。', '最後の文が表示されない');
+      check($('#story-ending').hidden && !$('#story-next').hidden && !$('#story-stage').classList.contains('is-bright'), '最後の文で止まらずに画面が切り替わった');
+    };
+    await readToLast();
+    await click('#story-next');
+    check(!$('#story-ending').hidden && $('#story-next').hidden, '「次へ」でエンディングに切り替わらない');
+    await click('#story-ending-close');
+    await readToLast();
+    await click('#story-skip');
+    check(!$('#story-ending').hidden, '最後の文で止まっているときにスキップできない');
+    await click('#story-ending-close');
   });
 
   await test('[ストーリー 26] 名前：先生は「○○先生」（重ねない）、生徒の名前は本文にも反映。HTML の文字はそのまま表示。長い名前でも崩れず、再読み込み後も残り、進行度は変わらない', async () => {
